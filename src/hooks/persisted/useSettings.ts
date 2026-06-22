@@ -48,6 +48,13 @@ export interface AppSettings {
   refreshNovelMetadata: boolean;
 
   /**
+   * Download settings
+   */
+
+  downloadConcurrency: number; // parallel chapter downloads, 1-8
+  downloadDelay: number; // ms gap after each chapter (0 = none)
+
+  /**
    * Novel settings
    */
 
@@ -121,7 +128,7 @@ export interface ChapterReaderSettings {
   epubUseCustomJS: boolean;
 }
 
-const initialAppSettings: AppSettings = {
+export const initialAppSettings: AppSettings = {
   /**
    * General settings
    */
@@ -154,6 +161,13 @@ const initialAppSettings: AppSettings = {
   updateLibraryOnLaunch: false,
   downloadNewChapters: false,
   refreshNovelMetadata: false,
+
+  /**
+   * Download settings
+   */
+
+  downloadConcurrency: 3,
+  downloadDelay: 250,
 
   /**
    * Novel settings
