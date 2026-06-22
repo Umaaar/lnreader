@@ -12,6 +12,12 @@ import { chapterSchema } from '@database/schema';
 import { BackgroundTaskMetadata } from '@services/ServiceManager';
 import NativeFile from '@specs/NativeFile';
 import { eq } from 'drizzle-orm';
+import { getMMKVObject } from '@utils/mmkv/mmkv';
+import {
+  APP_SETTINGS,
+  AppSettings,
+  initialAppSettings,
+} from '@hooks/persisted/useSettings';
 
 const createChapterFolder = async (
   path: string,
@@ -42,10 +48,13 @@ const downloadFiles = async (
   });
   const loadedCheerio = cheerio.load(html);
   const imgs = loadedCheerio('img').toArray();
-  for (let i = 0; i < imgs.length; i++) {
-    const elem = loadedCheerio(imgs[i]);
-    const url = elem.attr('src');
-    if (url) {
+  await Promise.all(
+    imgs.map(async (imgEl, i) => {
+      const elem = loadedCheerio(imgEl);
+      const url = elem.attr('src');
+      if (!url) {
+        return;
+      }
       const fileurl = `${folder}/${i}.b64.png`;
       elem.attr('src', 'file://' + fileurl);
       try {
@@ -54,8 +63,8 @@ const downloadFiles = async (
       } catch (e) {
         elem.attr('alt', String(e));
       }
-    }
-  }
+    }),
+  );
   NativeFile.writeFile(folder + '/index.html', loadedCheerio.html());
 };
 
@@ -96,7 +105,12 @@ export const downloadChapter = async (
         .run();
     });
 
-    await sleep(1000);
+    const downloadDelay =
+      getMMKVObject<AppSettings>(APP_SETTINGS)?.downloadDelay ??
+      initialAppSettings.downloadDelay;
+    if (downloadDelay > 0) {
+      await sleep(downloadDelay);
+    }
   } else {
     throw new Error(getString('downloadScreen.chapterEmptyOrScrapeError'));
   }
