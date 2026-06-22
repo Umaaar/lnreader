@@ -2,7 +2,14 @@ import React, { useState } from 'react';
 
 import { Portal, Text, TextInput } from 'react-native-paper';
 
-import { deleteCachedNovels, useTheme, useUserAgent } from '@hooks/persisted';
+import {
+  deleteCachedNovels,
+  useAppSettings,
+  useTheme,
+  useUserAgent,
+} from '@hooks/persisted';
+import DownloadConcurrencyModal from './components/DownloadConcurrencyModal';
+import DownloadDelayModal from './components/DownloadDelayModal';
 import { showToast } from '@utils/showToast';
 
 import { getString } from '@strings/translations';
@@ -30,6 +37,10 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
 
   const { userAgent, setUserAgent } = useUserAgent();
   const [userAgentInput, setUserAgentInput] = useState(userAgent);
+
+  const { downloadConcurrency = 3, downloadDelay = 250 } = useAppSettings();
+  const downloadConcurrencyModal = useBoolean();
+  const downloadDelayModal = useBoolean();
   /**
    * Confirm Clear Database Dialog
    */
@@ -98,8 +109,37 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
             theme={theme}
           />
         </List.Section>
+        <List.Section>
+          <List.SubHeader theme={theme}>
+            {getString('advancedSettingsScreen.downloads')}
+          </List.SubHeader>
+          <List.Item
+            title={getString('advancedSettingsScreen.downloadConcurrency')}
+            description={downloadConcurrency.toString()}
+            onPress={downloadConcurrencyModal.setTrue}
+            theme={theme}
+          />
+          <List.Item
+            title={getString('advancedSettingsScreen.downloadDelay')}
+            description={downloadDelay.toString()}
+            onPress={downloadDelayModal.setTrue}
+            theme={theme}
+          />
+        </List.Section>
       </ScrollView>
       <Portal>
+        <DownloadConcurrencyModal
+          theme={theme}
+          downloadConcurrency={downloadConcurrency}
+          modalVisible={downloadConcurrencyModal.value}
+          hideModal={downloadConcurrencyModal.setFalse}
+        />
+        <DownloadDelayModal
+          theme={theme}
+          downloadDelay={downloadDelay}
+          modalVisible={downloadDelayModal.value}
+          hideModal={downloadDelayModal.setFalse}
+        />
         <ConfirmationDialog
           message={getString(
             'advancedSettingsScreen.deleteReadChaptersDialogTitle',

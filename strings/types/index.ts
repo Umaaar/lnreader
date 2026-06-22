@@ -21,6 +21,9 @@ export interface StringMap {
   'advancedSettingsScreen.clearUpdatesWarning': 'string';
   'advancedSettingsScreen.clearupdatesTabDesc': 'string';
   'advancedSettingsScreen.dataManagement': 'string';
+  'advancedSettingsScreen.downloads': 'string';
+  'advancedSettingsScreen.downloadConcurrency': 'string';
+  'advancedSettingsScreen.downloadDelay': 'string';
   'advancedSettingsScreen.deleteReadChapters': 'string';
   'advancedSettingsScreen.deleteReadChaptersDialogTitle': 'string';
   'advancedSettingsScreen.importEpub': 'string';
