@@ -16,6 +16,8 @@ import { createBackup, restoreBackup } from './backup/local';
 import { migrateNovel, MigrateNovelData } from './migrate/migrateNovel';
 import { downloadChapter } from './download/downloadChapter';
 import { askForPostNotificationsPermission } from '@utils/askForPostNoftificationsPermission';
+import { runPool } from './download/runPool';
+import { APP_SETTINGS, AppSettings } from '@hooks/persisted/useSettings';
 
 type taskNames =
   | 'IMPORT_EPUB'
@@ -261,6 +263,62 @@ export default class ServiceManager {
     }
   }
 
+  updateDownloadNotification(completed: number, total: number) {
+    BackgroundService.updateNotification({
+      taskTitle: getString('notifications.DOWNLOAD_CHAPTER'),
+      taskDesc: `${completed}/${total}`,
+      progressBar: {
+        indeterminate: total === 0,
+        max: 100,
+        value: total === 0 ? 0 : Math.round((completed / total) * 100),
+      },
+    });
+  }
+
+  async executeDownloadBatch(
+    batch: QueuedBackgroundTask[],
+    startingTasks: QueuedBackgroundTask[],
+    doneTasks: Record<BackgroundTask['name'], number>,
+  ) {
+    const concurrency = Math.min(
+      8,
+      Math.max(
+        1,
+        getMMKVObject<AppSettings>(APP_SETTINGS)?.downloadConcurrency ?? 3,
+      ),
+    );
+    const total = startingTasks.filter(
+      t => t.task?.name === 'DOWNLOAD_CHAPTER',
+    ).length;
+
+    await runPool(
+      batch,
+      concurrency,
+      async queued => {
+        if (queued.task.name !== 'DOWNLOAD_CHAPTER') {
+          return;
+        }
+        try {
+          await downloadChapter(queued.task.data, () => {});
+        } catch (error: any) {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: queued.meta?.name || 'Download Error',
+              body: error?.message || String(error),
+            },
+            trigger: null,
+          });
+        } finally {
+          const remaining = this.getTaskList().filter(t => t.id !== queued.id);
+          setMMKVObject(this.STORE_KEY, remaining);
+          doneTasks.DOWNLOAD_CHAPTER += 1;
+          this.updateDownloadNotification(doneTasks.DOWNLOAD_CHAPTER, total);
+        }
+      },
+      () => BackgroundService.isRunning(),
+    );
+  }
+
   static async launch() {
     // retrieve class instance because this is running in different context
     const manager = ServiceManager.manager;
@@ -289,6 +347,20 @@ export default class ServiceManager {
       const newtasks = currentTasks.filter(t => !tasksSet.has(t.id));
       startingTasks.push(...newtasks);
       newtasks.forEach(t => tasksSet.add(t.id));
+
+      // Parallel path: process the leading run of download tasks together.
+      if (currentTask.task?.name === 'DOWNLOAD_CHAPTER') {
+        const batch: QueuedBackgroundTask[] = [];
+        for (const t of currentTasks) {
+          if (t.task?.name === 'DOWNLOAD_CHAPTER') {
+            batch.push(t);
+          } else {
+            break;
+          }
+        }
+        await manager.executeDownloadBatch(batch, startingTasks, doneTasks);
+        continue;
+      }
 
       try {
         // Safety check - getTaskList() should already handle conversion, but double-check
